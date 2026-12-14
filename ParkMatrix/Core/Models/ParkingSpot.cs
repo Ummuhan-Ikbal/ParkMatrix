@@ -9,6 +9,9 @@
         public bool IsOccupied { get; set; }
         public string PlateNumber { get; set; }
 
+        // Engelli bireylere özel ayrılmış alan (sadece "Engelli" üyelik tipi kullanabilir)
+        public bool IsDisabledOnly { get; set; }
+
         public ParkingSpot(int floor, string spotCode, int row, int col)
         {
             Floor = floor;

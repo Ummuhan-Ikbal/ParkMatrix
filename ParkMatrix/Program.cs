@@ -7,7 +7,18 @@ namespace ParkMatrix
         {
             ApplicationConfiguration.Initialize();
             Application.SetHighDpiMode(HighDpiMode.DpiUnaware);
-            Application.Run(new Form1());
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += (s, e) =>
+                MessageBox.Show("Beklenmeyen bir hata oluştu:\n" + e.Exception.Message,
+                                "ParkMatrix", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            bool again;
+            do
+            {
+                Form1 main = new Form1();      // kurucu önce giriş ekranını gösterir
+                Application.Run(main);
+                again = main.SwitchAccountRequested;
+                main.Dispose();
+            } while (again);
         }
     }
 }

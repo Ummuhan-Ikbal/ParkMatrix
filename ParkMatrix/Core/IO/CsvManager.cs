@@ -12,6 +12,8 @@ namespace ParkMatrix.Core.IO
         private static string MembersPath => Path.Combine(DataFolder, "members.csv");
         private static string ActiveVehiclesPath => Path.Combine(DataFolder, "active_vehicles.csv");
         private static string HistoryPath => Path.Combine(DataFolder, "history.csv");
+        private static string GuestPassesPath => Path.Combine(DataFolder, "guest_passes.csv");
+
 
         private static void EnsureDataDirectory()
         {
@@ -20,15 +22,16 @@ namespace ParkMatrix.Core.IO
         }
 
         // --- 1. ÜYELER (members.csv) ---
+        // --- 1. ÜYELER (members.csv) ---
         public static void LoadMembers(MemberDirectory directory)
         {
             EnsureDataDirectory();
             if (!File.Exists(MembersPath))
             {
-                // İlk kurulumda test için 3 hazır üye oluştur
-                directory.RegisterMember(new Member("ahmet", "1234", "Ahmet Yılmaz", "34 IST 2026", "VIP"));
-                directory.RegisterMember(new Member("zeynep", "1234", "Zeynep Kaya", "06 ANK 1923", "Standart"));
-                directory.RegisterMember(new Member("mehmet", "1234", "Mehmet Demir", "35 IZM 555", "VIP"));
+                directory.RegisterMember(new Member("akademisyen", "1234", "Prof. Dr. Ahmet Yılmaz", "34 AKD 2026", "Akademisyen", "MA102030"));
+                directory.RegisterMember(new Member("engelli", "1234", "Elif Demir", "34 ENG 1923", "Engelli", "ME405060"));
+                directory.RegisterMember(new Member("memur", "1234", "Zeynep Kaya", "06 MEM 555", "Memur", "MM203040"));
+                directory.RegisterMember(new Member("ogrenci", "1234", "Can Öztürk", "35 OGR 107", "Öğrenci", "MO240107"));
                 SaveMembers(directory);
                 return;
             }
@@ -40,7 +43,8 @@ namespace ParkMatrix.Core.IO
                 string[] parts = lines[i].Split(',');
                 if (parts.Length >= 5)
                 {
-                    directory.RegisterMember(new Member(parts[0], parts[1], parts[2], parts[3], parts[4]));
+                    string instId = parts.Length >= 6 ? parts[5] : string.Empty;
+                    directory.RegisterMember(new Member(parts[0], parts[1], parts[2], parts[3], parts[4], instId));
                 }
             }
         }
@@ -50,19 +54,63 @@ namespace ParkMatrix.Core.IO
             EnsureDataDirectory();
             Member[] members = directory.GetAllMembers();
             string[] lines = new string[members.Length + 1];
-            lines[0] = "Username,Password,FullName,PlateNumber,Tier";
+            lines[0] = "Username,Password,FullName,PlateNumber,Tier,InstitutionalId";
 
             for (int i = 0; i < members.Length; i++)
             {
                 Member m = members[i];
-                lines[i + 1] = $"{m.Username},{m.Password},{m.FullName},{m.PlateNumber},{m.Tier}";
+                lines[i + 1] = $"{m.Username},{m.Password},{m.FullName},{m.PlateNumber},{m.Tier},{m.InstitutionalId}";
             }
 
             File.WriteAllLines(MembersPath, lines);
         }
+        // --- 1B. ZİYARETÇİ KARTLARI (guest_passes.csv) ---
+       // Süresi dolmuş (önceki güne ait) kartlar yüklenirken atılır.
+       public static void LoadGuestPasses(GuestPassTable table)
+       {
+           EnsureDataDirectory();
+           if (!File.Exists(GuestPassesPath)) return;
 
-        // --- 2. AKTİF ARAÇLAR (active_vehicles.csv) ---
-        public static Vehicle[] LoadActiveVehicles()
+           string[] lines = File.ReadAllLines(GuestPassesPath);
+           for (int i = 1; i<lines.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(lines[i])) continue;
+               string[] p = lines[i].Split(',');
+               if (p.Length< 6) continue;
+               try
+                {
+                   GuestPass pass = new GuestPass(
+p[0], p[1], p[2], p[3],
+DateTime.ParseExact(p[4], "o", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+DateTime.ParseExact(p[5], "o", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
+                   if (pass.IsValidNow) table.Put(pass);
+               }
+                catch
+                {
+                    // Bozuk satır atlanır
+               }
+           }
+        }
+
+        public static void SaveGuestPasses(GuestPassTable table)
+        {
+    EnsureDataDirectory();
+    GuestPass[] all = table.ToArray();
+    string[] lines = new string[all.Length + 1];
+    lines[0] = "Code,FullName,PlateNumber,Purpose,IssuedAt,ValidUntil";
+               for (int i = 0; i < all.Length; i++)
+                    {
+        GuestPass g = all[i];
+        lines[i + 1] = string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},{5}",
+        g.Code, g.FullName, g.PlateNumber, g.Purpose,
+        g.IssuedAt.ToString("o", CultureInfo.InvariantCulture),
+        g.ValidUntil.ToString("o", CultureInfo.InvariantCulture));
+              }
+    File.WriteAllLines(GuestPassesPath, lines);
+            }
+
+// --- 2. AKTİF ARAÇLAR (active_vehicles.csv) ---
+public static Vehicle[] LoadActiveVehicles()
         {
             EnsureDataDirectory();
             if (!File.Exists(ActiveVehiclesPath))

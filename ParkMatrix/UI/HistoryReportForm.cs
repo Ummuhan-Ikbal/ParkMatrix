@@ -13,11 +13,15 @@ namespace ParkMatrix.UI
         private Label lblSortTelemetry;
         private Label lblSearchTelemetry;
         private TextBox txtSearchReceiptId;
+        private float dpiScale = 1f;
 
         public HistoryReportForm(ParkingRecord[] historyRecords)
         {
             this.records = new ParkingRecord[historyRecords.Length];
             Array.Copy(historyRecords, this.records, historyRecords.Length);
+            this.AutoScaleMode = AutoScaleMode.None;
+            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero))
+                dpiScale = g.DpiX / 96f;
             BuildReportUI();
             BindGrid(this.records, -1);
         }
@@ -26,6 +30,7 @@ namespace ParkMatrix.UI
         {
             this.Text = "ParkMatrix // Geçmiş Fişler, Sıralama Analizi (QuickSort/MergeSort) & Binary Search";
             this.ClientSize = new Size(1020, 600);
+            this.MinimizeBox = false;
             this.StartPosition = FormStartPosition.CenterParent;
             this.BackColor = Color.FromArgb(18, 22, 30);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -97,8 +102,8 @@ namespace ParkMatrix.UI
 
             txtSearchReceiptId = new TextBox
             {
-                Location = new Point(275, 14),
-                Size = new Size(110, 28),
+                Location = new Point(300, 13),
+                Size = new Size(100, 28),
                 BackColor = Color.FromArgb(18, 22, 30),
                 ForeColor = Color.White,
                 BorderStyle = BorderStyle.FixedSingle,
@@ -107,7 +112,7 @@ namespace ParkMatrix.UI
             };
             searchPanel.Controls.Add(txtSearchReceiptId);
 
-            Button btnBinarySearch = CreateBtn("FİŞ ARA (BINARY SEARCH)", Color.FromArgb(225, 29, 72), 395, 12, 200, 32);
+            Button btnBinarySearch = CreateBtn("FİŞ ARA (BINARY SEARCH)", Color.FromArgb(225, 29, 72), 414, 11, 200, 34);
             btnBinarySearch.Click += BtnBinarySearch_Click;
             searchPanel.Controls.Add(btnBinarySearch);
 
@@ -116,8 +121,9 @@ namespace ParkMatrix.UI
                 Text = "Durum: Arama bekleniyor...",
                 ForeColor = Color.FromArgb(52, 211, 153),
                 Font = new Font("Consolas", 8.8f, FontStyle.Bold),
-                Location = new Point(608, 19),
-                AutoSize = true
+                Location = new Point(628, 18),
+                Size = new Size(336, 22),
+                AutoEllipsis = true
             };
             searchPanel.Controls.Add(lblSearchTelemetry);
 
@@ -158,6 +164,51 @@ namespace ParkMatrix.UI
             dgvRecords.Columns.Add("FinalFee", "Ödenen Tutar");
 
             this.Controls.Add(dgvRecords);
+
+            ApplyDpiScale();
+        }
+
+        // Tasarım 96 DPI pikselleriyle yazıldı; yazılar DPI ile büyüdüğü için yerleşimi aynı oranda büyütür
+        private void ApplyDpiScale()
+        {
+            float k = dpiScale;
+            if (k > 1.001f)
+            {
+                ScaleChildren(this, k);
+                dgvRecords.ColumnHeadersHeight = (int)(36 * k);
+                dgvRecords.RowTemplate.Height = (int)(30 * k);
+                this.ClientSize = new Size((int)(1020 * k), (int)(600 * k));
+            }
+
+            // Ekrana sığmıyorsa tabloyu kısalt (ekran dışına taşmasın)
+            Rectangle wa = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1920, 1040);
+            int maxClientH = wa.Height - 80;
+            int maxClientW = wa.Width - 20;
+            int bottomPad = (int)(24 * k);
+            if (this.ClientSize.Height > maxClientH)
+            {
+                dgvRecords.Height = Math.Max(120, maxClientH - dgvRecords.Top - bottomPad);
+                this.ClientSize = new Size(this.ClientSize.Width, maxClientH);
+            }
+            if (this.ClientSize.Width > maxClientW)
+            {
+                this.ClientSize = new Size(maxClientW, this.ClientSize.Height);
+                dgvRecords.Width = maxClientW - dgvRecords.Left * 2;
+            }
+        }
+
+        private static void ScaleChildren(Control parent, float k)
+        {
+            foreach (Control c in parent.Controls)
+            {
+                if (c is DataGridView)
+                {
+                    c.Bounds = new Rectangle((int)(c.Left * k), (int)(c.Top * k), (int)(c.Width * k), (int)(c.Height * k));
+                    continue;
+                }
+                c.Bounds = new Rectangle((int)(c.Left * k), (int)(c.Top * k), (int)(c.Width * k), (int)(c.Height * k));
+                if (c.HasChildren) ScaleChildren(c, k);
+            }
         }
 
         private void RunSort(bool useQuickSort, SortCriterion criterion)
